@@ -1,0 +1,54 @@
+# Multi-LLM automated PR review for hippy.
+#
+# This file is the opt-in: without it the review service skips this repo entirely.
+# It is read from the PR's TARGET branch (master), so it only takes effect once merged.
+# An author cannot enable, weaken, or disable the gate from inside their own PR.
+#
+# Reviews run Codex + Gemini + Claude in parallel; an adjudicator model then verifies all three
+# against the real code and only surviving findings are posted.
+#
+# Service: LOTTO/multillm-review, triggered by the jackpocket org GitHub webhook.
+version: 1
+
+# --- vendors -------------------------------------------------------------------
+# true  = Codex + Gemini + Claude, cross-verified
+# false = Claude only
+multi_llm: true
+
+# Same models as jackpocket/jackpocket. synthesizer_model is the adjudicator.
+claude_model: us.anthropic.claude-opus-5-5[1m]
+codex_model: gpt-6.1-sol
+gemini_model: gemini-3.1-pro-preview
+synthesizer_model: us.anthropic.claude-opus-5-5[1m]
+effort: medium
+comment_detail: low
+
+# --- review policy -------------------------------------------------------------
+# Advisory for now: findings post as ordinary comments and never block a merge.
+blocking: false
+
+# Never click Approve. The bot reviews as the token owner's account, so an approval would
+# read as that person's approval.
+auto_approve: false
+
+# hippy's default branch is master, not main.
+target_branch: refs/heads/master
+ticket_pattern: '\bLOTC-\d+\b'   # PRs without a LOTC key in the title are skipped (incl. Dependabot)
+
+# Review stacked PRs whose chain leads back to master. Config and standards always come from master.
+review_chained_prs: true
+
+max_passes: 5              # stop re-reviewing after N passes; hand off to a human
+max_review_failures: 3     # stop after N failed (no-verdict) attempts on one revision
+skip_docs_only: true       # don't spend a review on docs/markdown-only diffs
+
+# Generated and binary fixture paths stripped from the diff before review.
+# Matched as path substrings. This list replaces the service default.
+excluded_paths:
+  - mix.lock
+  - test/captures/
+
+# Handed to every reviewer as authoritative, read from master.
+#   AGENTS.md: architecture, release flow, testing and review scope.
+standards_files:
+  - AGENTS.md
